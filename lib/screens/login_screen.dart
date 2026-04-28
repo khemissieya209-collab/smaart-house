@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../services/auth_service.dart';
 import 'dashboard_screen.dart';
 
@@ -24,20 +25,37 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     await Future.delayed(const Duration(milliseconds: 600));
-    final ok = await AuthService.login(_userCtrl.text, _passCtrl.text);
+    
+    try {
+      await AuthService.login(_userCtrl.text, _passCtrl.text);
+      if (!mounted) return;
+      setState(() => _loading = false);
 
-    if (!mounted) return;
-    setState(() => _loading = false);
-
-    if (!ok) {
-      setState(() => _error = 'Identifiants incorrects');
-      return;
+      // Go DIRECTLY to dashboard (no setup screen)
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const DashboardScreen()),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        if (e.code == 'wrong-password') {
+          _error = 'Mot de passe incorrect';
+        } else if (e.code == 'user-not-found') {
+          _error = 'Utilisateur introuvable';
+        } else if (e.code == 'network-request-failed') {
+          _error = 'Pas de connexion internet';
+        } else {
+          _error = 'Erreur: ${e.message}';
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Erreur inattendue';
+      });
     }
-
-    // Go DIRECTLY to dashboard (no setup screen)
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const DashboardScreen()),
-    );
   }
 
   @override
@@ -105,8 +123,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       children: [
                         _input(
                           controller: _userCtrl,
-                          label: "Nom d'utilisateur",
-                          icon: Icons.person_outline,
+                          label: 'Adresse email',
+                          icon: Icons.email_outlined,
+                          inputType: TextInputType.emailAddress,
                         ),
                         const SizedBox(height: 14),
                         _input(
@@ -196,7 +215,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Identifiants par défaut :\nadmin / smart123',
+                          'Veuillez utiliser votre email et mot de passe.',
                           style: GoogleFonts.jetBrainsMono(
                             fontSize: 11,
                             color: const Color(0xFF4D9FFF),
@@ -220,9 +239,11 @@ class _LoginScreenState extends State<LoginScreen> {
     required IconData icon,
     bool obscure = false,
     Widget? suffix,
+    TextInputType? inputType,
   }) {
     return TextField(
       controller: controller,
+      keyboardType: inputType,
       obscureText: obscure,
       style: const TextStyle(color: Colors.white),
       decoration: InputDecoration(

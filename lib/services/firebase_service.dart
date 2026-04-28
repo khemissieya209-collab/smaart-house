@@ -2,12 +2,19 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../models/sensor_data.dart';
 
 class FirebaseService {
   static final FirebaseService _instance = FirebaseService._internal();
   factory FirebaseService() => _instance;
   FirebaseService._internal();
+
+  void _checkAuth() {
+    if (FirebaseAuth.instance.currentUser == null) {
+      throw Exception('Utilisateur non authentifié');
+    }
+  }
 
   // ═══════════════════════════════════════════════════════
   // Référence à la base de données Realtime Database
@@ -22,6 +29,7 @@ class FirebaseService {
   // ═══ ÉCRITURE des données capteurs vers Firebase ═══
   Future<void> updateSensorData(SensorData data) async {
     try {
+      _checkAuth();
       await _db.child('sensors_data').update({
         'temperature': data.temperature,
         'humidity': data.humidity,
@@ -44,6 +52,7 @@ class FirebaseService {
   // ═══ ÉCRITURE de l'état des appareils ═══
   Future<void> updateDeviceStates(SensorData data) async {
     try {
+      _checkAuth();
       await _db.child('devices').update({
         'door/status': data.servoOuvert,
         'buzzer/status': data.buzzerOn,
@@ -58,6 +67,7 @@ class FirebaseService {
   // ═══ ÉCRITURE d'une alerte dans l'historique ═══
   Future<void> logAlert(String message, int priority) async {
     try {
+      _checkAuth();
       // Mettre à jour l'alerte active
       await _db.child('alerts').update({
         'active': true,
@@ -79,6 +89,7 @@ class FirebaseService {
   // ═══ Réinitialiser l'alerte active ═══
   Future<void> clearActiveAlert() async {
     try {
+      _checkAuth();
       await _db.child('alerts').update({
         'active': false,
         'priority': 0,
@@ -92,6 +103,7 @@ class FirebaseService {
   // ═══ ÉCRITURE de la prédiction de température ═══
   Future<void> updatePrediction(double predictedTemp) async {
     try {
+      _checkAuth();
       await _db.child('predictions').update({
         'predicted_temp': predictedTemp,
         'lastUpdate': ServerValue.timestamp,
@@ -109,27 +121,32 @@ class FirebaseService {
 
   /// Écouter les données capteurs en temps réel
   Stream<DatabaseEvent> listenToSensors() {
+    _checkAuth();
     return _db.child('sensors_data').onValue;
   }
 
   /// Écouter l'état des appareils en temps réel
   Stream<DatabaseEvent> listenToDevices() {
+    _checkAuth();
     return _db.child('devices').onValue;
   }
 
   /// Écouter les alertes en temps réel
   Stream<DatabaseEvent> listenToAlerts() {
+    _checkAuth();
     return _db.child('alerts').onValue;
   }
 
   /// Écouter les prédictions en temps réel
   Stream<DatabaseEvent> listenToPredictions() {
+    _checkAuth();
     return _db.child('predictions').onValue;
   }
 
   // ═══ LECTURE unique des données ═══
   Future<SensorData?> fetchSensorData() async {
     try {
+      _checkAuth();
       final snapshot = await _db.child('sensors_data').get();
       if (snapshot.exists) {
         final data = Map<String, dynamic>.from(snapshot.value as Map);
@@ -144,6 +161,7 @@ class FirebaseService {
   /// Récupérer l'historique des alertes
   Future<List<Map<String, dynamic>>> fetchAlertHistory() async {
     try {
+      _checkAuth();
       final snapshot = await _db
           .child('alerts/history')
           .orderByChild('timestamp')

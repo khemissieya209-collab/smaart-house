@@ -1,32 +1,28 @@
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class AuthService {
-  // Identifiants en dur — modifier ici si besoin
-  static const String _validUser = 'admin';
-  static const String _validPass = 'smart123';
-
-  static Future<bool> login(String username, String password) async {
-    if (username.trim() == _validUser && password == _validPass) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('logged_in', true);
-      await prefs.setString('username', username);
+  static Future<bool> login(String email, String password) async {
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
       return true;
+    } catch (e) {
+      rethrow;
     }
-    return false;
   }
 
   static Future<bool> isLoggedIn() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool('logged_in') ?? false;
+    return FirebaseAuth.instance.currentUser != null;
   }
 
   static Future<String> getUsername() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('username') ?? 'User';
+    final user = FirebaseAuth.instance.currentUser;
+    return user?.email ?? 'User';
   }
 
   static Future<void> logout() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('logged_in', false);
+    await FirebaseAuth.instance.signOut();
   }
 }
